@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>야간 관제실 — 2교대: 추적 장비</title>
+<style>
+:root{--bg:#15161a;--fg:#e9e9ee;--muted:#9a9aa6;--card:#1e1f25;--line:#33343c;--accent:#5b8cff;--ok:#3ecf8e;--bad:#ff5d5d;--warn:#ffb020}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,"Segoe UI","Malgun Gothic",sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:1.25rem;margin:.2em 0}
+.shifts{font-size:.85rem;color:var(--muted)}
+.shifts a{color:var(--accent)}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 12px}
+.waves{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.waves button{flex:1 1 150px;text-align:left}
+.waves button .st{float:right}
+button{font:inherit;font-size:.9rem;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+button.go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button.locked:disabled{opacity:1;border-style:dashed;color:var(--muted)}
+.brief{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.brief b{color:var(--warn)}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:700px){.views{grid-template-columns:1fr}}
+figure{margin:0}
+figcaption{font-size:.85rem;color:var(--muted);margin:4px 2px 0}
+figcaption b{color:var(--fg)}
+canvas{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line);background:#000}
+#tl{cursor:pointer;background:var(--card);margin-top:6px}
+.hud{display:flex;gap:14px;flex-wrap:wrap;font-variant-numeric:tabular-nums;margin:6px 0;font-size:.92rem}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.dev{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0}
+.dev .name{min-width:220px;font-weight:700}
+.dev .name small{font-weight:400;color:var(--muted)}
+.dev .name i{font-style:normal;color:var(--muted);cursor:help;border:1px solid var(--line);border-radius:50%;padding:0 6px;margin-left:4px;font-size:.8rem}
+.dev .opts{display:flex;gap:4px;flex-wrap:wrap}
+.dev .opts button{min-width:52px}
+.dev .lock{font-size:.8rem;color:var(--muted)}
+.tip{display:none;color:var(--muted);font-size:.85rem;flex-basis:100%}
+.tip.show{display:block}
+.guess .q{font-weight:700;margin-bottom:6px}
+.guess .opts{display:flex;flex-direction:column;gap:4px}
+.guess .opts button{text-align:left}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.msg{color:var(--warn);font-size:.88rem}
+.c{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;gap:8px}
+.pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}
+.why{margin-top:8px}
+.legend{color:var(--muted);font-size:.82rem}
+.legend b.g{color:var(--ok)}.legend b.r{color:var(--bad)}.legend b.o{color:var(--warn)}
+.hidden{display:none}
+.note{color:var(--muted);font-size:.8rem;margin-top:16px}
+.prep{display:grid;gap:8px}
+.step{border:1px solid var(--line);border-radius:8px;padding:8px 10px;opacity:.75}
+.step.active{opacity:1;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.step.done{opacity:.9}
+.sh{font-weight:700;font-size:.9rem;margin-bottom:4px}
+.step.active .sh::after{content:"  ← 지금 할 일";color:var(--accent);font-weight:400}
+.pairs{background:var(--card);border:1px solid #c9a227;border-radius:10px;padding:6px 12px;margin-top:8px;font-size:.88rem;font-variant-numeric:tabular-nums;min-height:2.2em}
+.pairs span{display:inline-block;margin-right:14px}
+</style>
+</head>
+<body>
+<main>
+<div class="shifts"><a href="index.html">1교대 · 배경 모델</a> · <b>2교대 · 추적</b> · <a href="shift3.html">3교대 · 겉모습</a></div>
+<h1>야간 관제실 · 2교대</h1>
+<p class="sub">1교대 장비가 찾은 덩어리에 ID를 붙여, 같은 손님은 끝까지 같은 ID로 이어 주세요.</p>
+
+<div class="waves" id="waves"></div>
+<div class="brief" id="brief"></div>
+
+<div class="box prep" id="prep">
+  <div class="step" id="s1"><div class="sh">① 먼저 짐작</div><div class="guess" id="guess"></div></div>
+  <div class="step" id="s2"><div class="sh">② 장비 정하기</div><div id="panel"></div></div>
+  <div class="step" id="s3"><div class="row"><button class="go" id="go">③ 근무 시작 ▶</button><button id="speed">속도 ×2</button><span class="msg" id="msg"></span></div></div>
+</div>
+
+<div class="views">
+  <figure><canvas id="shop" width="640" height="360"></canvas><figcaption><b>사람의 눈</b> · 실제 가게 모습. 머리 위 꼬리표 = 장비가 붙인 ID</figcaption></figure>
+  <figure><canvas id="cv" width="640" height="360"></canvas><figcaption><b>장비의 눈</b> · ● 덩어리 중심점과 ID, 꼬리 = 지나온 길. 점선 원 = 따라갈 거리, 점선 상자 = 기억 중인 ID, 화살표 = 예측한 다음 자리</figcaption></figure>
+</div>
+<div class="pairs" id="pairs"></div>
+<div class="hud" id="hud"></div>
+<canvas id="tl" width="960" height="92"></canvas>
+<div class="legend">타임라인: <b class="r">빨강</b> ID가 바뀐 순간 · 회색 손님 놓침 · <b class="o">주황</b> 두 사람이 한 덩어리 · 띠를 누르면 그 순간을 다시 볼 수 있어요</div>
+<div class="box hidden" id="result"></div>
+
+<p class="note">그레이박스(시제품) · 1교대 장비(예민함 보통, 익숙해지는 속도 아주 느림, 점 지우개 작게)가 찾은 덩어리를 그대로 받아요. 예측은 칼만 필터를 단순화한 "직전 속도 그대로" 방식이에요. 원리는 같지만 수치는 미션의 실측과 다를 수 있어요.</p>
+</main>
+
+<script>
+"use strict";
+// ───────── 카메라 세계 (1교대와 같음) ─────────
+const GW = 48, GH = 27, FPS = 15;
+const PW = 5, PH = 10, PY = 14;
+const BRIGHT = 175, DARK = 118, LIGHT_UP = 80;
+const DETECT = { thr: 25, alpha: 0.002, brush: 1 };   // 1교대 장비 설정
+
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// bright: 옷 밝기, keys: [장면, x] 경로, y: 세로 위치, hide: [[시작, 끝]] 진열대 뒤에 숨은 구간
+const walker = (bright, keys, opt = {}) => ({ bright, keys, y: opt.y ?? PY, hide: opt.hide || [] });
+function posAt(p, f) {
+  const k = p.keys;
+  if (f < k[0][0] || f > k[k.length - 1][0]) return null;
+  for (let i = 1; i < k.length; i++) if (f <= k[i][0]) {
+    const [f0, x0] = k[i - 1], [f1, x1] = k[i];
+    return x0 + (x1 - x0) * (f1 === f0 ? 0 : (f - f0) / (f1 - f0));
+  }
+  return null;
+}
+const hiddenAt = (p, f) => p.hide.some(([a, b]) => f >= a && f < b);
+
+const WAVES = [
+  { id: 't1', title: '① 뛰어가는 손님', frames: 70, lights: null, open: ['dist'], fixed: { mem: 10, predict: 0, match: 'greedy' }, pv: 8,
+    brief: '흰 셔츠 손님이 <b>뛰어서</b> 지나가고, 곧이어 어두운 외투 손님이 천천히 들어와요. 이번엔 <b>따라갈 거리</b>만 정해요.',
+    people: [walker(BRIGHT, [[0, -6], [18, 46]]), walker(DARK, [[24, -6], [70, 20]])],
+    events: [[0, '🏃 흰 셔츠'], [24, '🚶 어두운 외투']],
+    guess: { q: '따라갈 거리를 아주 짧게(1칸) 하면 뛰어가는 손님은 어떻게 될까요?', opts: ['장면마다 새 ID가 붙는다', 'ID가 끝까지 유지된다', '아예 안 보인다'], ans: 0 },
+    checks: ['sw', 'miss'] },
+  { id: 't2', title: '② 진열대 뒤', frames: 135, lights: null, open: ['mem'], fixed: { dist: 8, predict: 0, match: 'greedy' }, pv: 15,
+    brief: '손님이 걷다가 <b>진열대 뒤로 몸을 숙였다가</b> 다시 나와서 떠나요. 조금 뒤 다른 손님이 같은 쪽 문으로 들어와요. 이번엔 <b>기억 시간</b>만 정해요.',
+    people: [walker(BRIGHT, [[0, -6], [18, 12], [34, 12], [60, 50]], { hide: [[19, 34]] }), walker(DARK, [[100, 49], [135, 26]])],
+    events: [[0, '🚶 손님'], [19, '🙈 숨음'], [34, '🙋 다시 나옴'], [100, '🚶 다른 손님']],
+    guess: { q: '기억 시간을 아주 길게(6초) 하면 어떻게 될까요?', opts: ['나중에 들어온 손님이 앞 손님의 ID를 물려받는다', '숨었다 나온 손님이 새 ID를 받는다', '아무 문제가 없다'], ans: 0 },
+    checks: ['sw', 'miss'] },
+  { id: 't3', title: '③ 엇갈림', frames: 90, lights: null, open: ['predict'], fixed: { dist: 8, mem: 30, match: 'greedy' }, pv: 20,
+    brief: '흰 셔츠 손님과 어두운 외투 손님이 <b>서로 엇갈려</b> 지나가요. 겹치는 동안 장비 눈에는 한 덩어리로 보여요. 이번엔 <b>다음 위치 예측</b>만 정해요.',
+    people: [walker(BRIGHT, [[0, -6], [90, 50]]), walker(DARK, [[0, 49], [90, -7]])],
+    events: [[0, '🚶 두 사람 등장'], [36, '↔ 겹침']],
+    guess: { q: '거리만 보는 장비(예측 끄기)는 두 사람이 엇갈린 뒤 ID를 어떻게 붙일까요?', opts: ['두 사람의 ID가 서로 뒤바뀐다', '겹치기 전 ID를 그대로 지킨다', '두 사람 모두 새 ID를 받는다'], ans: 0 },
+    checks: ['sw', 'miss'] },
+  { id: 't4', title: '④ 북적이는 통로', frames: 97, lights: null, open: ['match'], fixed: { dist: 8, mem: 30, predict: 1 }, pv: 35,
+    brief: '흰 셔츠 손님 둘이 <b>앞뒤로 붙어</b> 걷고, 어두운 외투 손님이 맞은편에서 빠르게 지나가요. 이번엔 <b>짝짓기 방식</b>만 정해요.',
+    people: [walker(BRIGHT, [[30, -6], [97, 49]], { y: 13 }), walker(DARK, [[13, 49], [57, -6]]), walker(BRIGHT, [[25, -6], [87, 49]], { y: 13 })],
+    events: [[13, '🏃 어두운 외투'], [25, '👥 흰 셔츠 둘']],
+    guess: { q: '"가까운 쌍부터" 짝을 지으면 어떤 일이 생길 수 있을까요?', opts: ['가장 가까운 한 쌍을 먼저 정하느라 나머지 짝이 어긋난다', '언제나 가장 좋은 짝을 찾는다', '덩어리를 못 찾는다'], ans: 0 },
+    checks: ['sw', 'miss'] },
+  { id: 't5', title: '⑤ 실전: 멈칫 엇갈림', frames: 115, lights: null, final: true, open: ['dist', 'mem', 'predict', 'match'], fixed: {}, pv: 20,
+    brief: '두 손님이 마주 와서 <b>겹친 채 잠깐 멈춰 이야기</b>하다가, 둘 다 왼쪽 문으로 나가요. 장비 네 개를 모두 정하고, 그 설정 하나로 버텨야 해요.',
+    people: [walker(BRIGHT, [[0, -6], [40, 19], [60, 19], [100, -7]]), walker(DARK, [[0, 49], [40, 21], [60, 21], [115, -7]])],
+    events: [[0, '🚶 두 사람'], [40, '🧍 만나서 멈춤'], [60, '🚶 둘 다 왼쪽으로']],
+    guess: { q: '설정 하나로 별 2개(ID 바뀜 없음·놓침 없음)를 받을 수 있을까요?', opts: ['잘 고르면 가능하다', '어떤 설정으로도 불가능하다'], ans: 1, hideAns: true },
+    checks: ['sw', 'miss'] },
+];
+
+const DEVICES = [
+  { key: 'dist', name: '따라갈 거리', term: 'max_distance', values: [1, 2, 8, 50], labels: ['1칸', '2칸', '8칸', '50칸'],
+    tip: '다음 장면에서 이 거리 안에 있는 가장 가까운 덩어리를 같은 사람으로 이어요. 장비 화면의 점선 원이 이 거리예요.' },
+  { key: 'mem', name: '기억 시간', term: 'max_missed', values: [3, 10, 30, 90], labels: ['0.2초', '0.7초', '2초', '6초'],
+    tip: '사람이 안 보여도 이 시간 동안은 ID를 지우지 않고 기다려요. 기다리는 ID는 점선 상자로 남아요.' },
+  { key: 'predict', name: '다음 위치 예측', term: '칼만 필터', values: [0, 1], labels: ['끄기', '켜기'],
+    tip: '걸어오던 속도대로 다음 자리를 미리 짐작하고, 그 자리에서 가장 가까운 덩어리를 찾아요. 화살표 끝이 짐작한 자리예요.' },
+  { key: 'match', name: '짝짓기 방식', term: '헝가리안 알고리즘', values: ['greedy', 'hung'], labels: ['가까운 쌍부터', '거리 합이 최소'],
+    tip: '가까운 쌍부터: 가장 가까운 한 쌍을 먼저 확정하고 남은 것끼리 이어요. 거리 합이 최소: 가능한 짝 조합을 모두 따져 거리 합이 가장 작은 조합을 골라요.' },
+];
+const label = (d, v) => d.labels ? d.labels[d.values.indexOf(v)] : String(v);
+
+// ───────── 사람의 눈: 가게 그림 ─────────
+function drawShop(ctx, W, H, lit, people) {
+  const k = lit ? 1 : 0;
+  const mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+  const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+  ctx.fillStyle = rgb(mix([38, 41, 52], [214, 206, 186])); ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = rgb(mix([28, 30, 37], [170, 158, 136])); ctx.fillRect(0, H * 0.74, W, H * 0.26);
+  ctx.fillStyle = rgb(mix([20, 21, 26], [140, 128, 108])); ctx.fillRect(0, H * 0.74, W, 3);
+  for (const [x0, x1] of [[0.06, 0.32], [0.62, 0.92]]) {
+    const X = W * x0, Wd = W * (x1 - x0);
+    ctx.fillStyle = rgb(mix([46, 40, 36], [150, 110, 76])); ctx.fillRect(X, H * 0.26, Wd, H * 0.48);
+    for (let s = 0; s < 3; s++) {
+      const y = H * (0.30 + s * 0.15);
+      ctx.fillStyle = rgb(mix([58, 52, 46], [120, 86, 58])); ctx.fillRect(X, y + H * 0.11, Wd, 4);
+      for (let b = 0; b < 6; b++) {
+        const hue = [[90, 60, 60], [60, 80, 100], [80, 90, 60], [100, 85, 55]][(b + s) % 4];
+        ctx.fillStyle = rgb(mix(hue.map(v => v * 0.55), hue.map(v => Math.min(255, v * 2.1))));
+        ctx.fillRect(X + 6 + b * (Wd - 12) / 6, y + H * 0.02 + (b % 2) * 6, (Wd - 12) / 6 - 5, H * 0.09 - (b % 2) * 6);
+      }
+    }
+  }
+  const lx = W * 0.47;
+  if (lit) { const gr = ctx.createRadialGradient(lx, 18, 4, lx, 18, W * 0.55); gr.addColorStop(0, 'rgba(255,245,200,.55)'); gr.addColorStop(1, 'rgba(255,245,200,0)'); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); }
+  ctx.fillStyle = lit ? '#fff6cf' : '#555'; ctx.fillRect(lx - 40, 8, 80, 10);
+  ctx.fillStyle = '#222'; ctx.fillRect(lx - 2, 0, 4, 8);
+  const cw = W / GW, ch = H / GH;
+  for (const p of people) {
+    const x = p.x * cw, top = p.y * ch, w = PW * cw, h = PH * ch;
+    if (p.hidden) {                                    // 진열대 뒤에 숨은 손님: 사람 눈에는 있는 걸 안다
+      ctx.strokeStyle = '#9a9aa6'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; roundRect(ctx, x + w * 0.12, top + h * 0.1, w * 0.76, h * 0.9, 8); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#c9c9d2'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🙈', x + w / 2, top + h * 0.6); ctx.textAlign = 'left';
+      continue;
+    }
+    const body = p.bright === DARK ? rgb(mix([44, 48, 60], [70, 76, 96])) : rgb(mix([170, 170, 170], [245, 245, 245]));
+    ctx.fillStyle = rgb(mix([30, 26, 24], [60, 46, 38]));
+    ctx.beginPath(); ctx.arc(x + w / 2, top + h * 0.12, w * 0.24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = body; roundRect(ctx, x + w * 0.12, top + h * 0.24, w * 0.76, h * 0.46, 8); ctx.fill();
+    ctx.fillStyle = rgb(mix([30, 32, 40], [60, 64, 80]));
+    ctx.fillRect(x + w * 0.22, top + h * 0.68, w * 0.22, h * 0.32); ctx.fillRect(x + w * 0.56, top + h * 0.68, w * 0.22, h * 0.32);
+  }
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const peopleAt = (wave, f) => wave.people.map((p, pi) => ({ pi, x: posAt(p, f), y: p.y, bright: p.bright, hidden: hiddenAt(p, f) })).filter(p => p.x != null);
+
+const TEX = (() => {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 360;
+  drawShop(c.getContext('2d'), 640, 360, false, []);
+  const s = document.createElement('canvas'); s.width = GW; s.height = GH;
+  const sg = s.getContext('2d'); sg.drawImage(c, 0, 0, GW, GH);
+  const d = sg.getImageData(0, 0, GW, GH).data, t = new Float32Array(GW * GH);
+  for (let i = 0; i < t.length; i++) t[i] = 48 + 0.45 * (0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]);
+  return t;
+})();
+
+// ───────── 1교대 장비: 카메라 → 배경 모델 → 움직임 지도 → 덩어리 ─────────
+function detect(wave, seedBase = 7) {
+  const R = rng(seedBase * 1000 + 50 + WAVES.indexOf(wave)), set = DETECT;
+  const bg = new Float32Array(GW * GH), frames = [];
+  for (let f = 0; f < wave.frames; f++) {
+    const lit = wave.lights != null && f >= wave.lights;
+    const img = new Float32Array(GW * GH), who = new Int8Array(GW * GH).fill(-1);
+    for (let i = 0; i < img.length; i++) {
+      let v = TEX[i] + (lit ? LIGHT_UP : 0) + (R() - 0.5) * 24;
+      if (R() < 0.004) v += 55;
+      img[i] = v;
+    }
+    const vis = [];
+    wave.people.forEach((p, pi) => {
+      const x = posAt(p, f); if (x == null || hiddenAt(p, f)) return;
+      const x0 = Math.round(x); let n = 0;
+      for (let yy = p.y; yy < p.y + PH; yy++) for (let xx = x0; xx < x0 + PW; xx++) {
+        if (xx < 0 || xx >= GW || yy >= GH) continue;
+        const i = yy * GW + xx; img[i] = p.bright + (lit ? 30 : 0) + (R() - 0.5) * 16; who[i] = pi; n++;
+      }
+      if (n >= PW * PH * 0.6) vis.push({ pi, n });
+    });
+    if (f === 0) bg.set(img);
+    let mask = new Uint8Array(GW * GH);
+    for (let i = 0; i < img.length; i++) mask[i] = Math.abs(img[i] - bg[i]) > set.thr ? 1 : 0;
+    for (let i = 0; i < img.length; i++) bg[i] = (1 - set.alpha) * bg[i] + set.alpha * img[i];
+    if (set.brush > 0) mask = close(open(mask, set.brush), set.brush);
+    const blobs = components(mask);
+    for (const b of blobs) {
+      const cnt = {}; let sx = 0, sy = 0;
+      for (const i of b.cells) { if (who[i] >= 0) cnt[who[i]] = (cnt[who[i]] || 0) + 1; sx += i % GW; sy += (i / GW) | 0; }
+      b.cx = sx / b.cells.length + 0.5; b.cy = sy / b.cells.length + 0.5;
+      b.persons = vis.filter(v => (cnt[v.pi] || 0) >= v.n * 0.3).map(v => v.pi);
+    }
+    frames.push({ img, mask, blobs, vis: vis.map(v => v.pi) });
+  }
+  return frames;
+}
+const open = (m, r) => morph(morph(m, r, true), r, false);
+const close = (m, r) => morph(morph(m, r, false), r, true);
+function morph(m, r, isErode) {
+  const o = new Uint8Array(m.length);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    let v = isErode ? 1 : 0;
+    outer: for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const xx = x + dx, yy = y + dy;
+      const c = (xx >= 0 && yy >= 0 && xx < GW && yy < GH) ? m[yy * GW + xx] : (isErode ? 1 : 0);
+      if (isErode && !c) { v = 0; break outer; }
+      if (!isErode && c) { v = 1; break outer; }
+    }
+    o[y * GW + x] = v;
+  }
+  return o;
+}
+function components(m) {
+  const seen = new Uint8Array(m.length), out = [];
+  for (let s = 0; s < m.length; s++) {
+    if (!m[s] || seen[s]) continue;
+    const cells = [], q = [s]; seen[s] = 1;
+    let x0 = GW, y0 = GH, x1 = 0, y1 = 0;
+    while (q.length) {
+      const i = q.pop(); cells.push(i);
+      const x = i % GW, y = (i / GW) | 0;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy, j = yy * GW + xx;
+        if (xx >= 0 && yy >= 0 && xx < GW && yy < GH && m[j] && !seen[j]) { seen[j] = 1; q.push(j); }
+      }
+    }
+    out.push({ cells, x0, y0, x1, y1 });
+  }
+  return out;
+}
+
+// ───────── 2교대 장비: 추적기 ─────────
+// 짝짓기: D[t][d] = 트랙 t의 (예측) 위치와 덩어리 d 중심점의 거리. 반환: 트랙마다 덩어리 번호 또는 -1
+function matchGreedy(D, maxD) {
+  const pairs = [];
+  D.forEach((row, t) => row.forEach((d, j) => { if (d <= maxD) pairs.push([d, t, j]); }));
+  pairs.sort((a, b) => a[0] - b[0]);
+  const a = D.map(() => -1), used = new Set();
+  for (const [, t, j] of pairs) if (a[t] < 0 && !used.has(j)) { a[t] = j; used.add(j); }
+  return a;
+}
+function matchHungarian(D, maxD) {               // 손님 수가 적으니 모든 조합을 따져 거리 합 최소를 찾는다
+  const n = D.length, m = n ? D[0].length : 0;
+  if (n > 6 || m > 8) return matchGreedy(D, maxD);
+  let best = Infinity, bestA = null; const a = new Array(n).fill(-1), used = new Array(m).fill(false);
+  (function go(t, cost) {
+    if (cost >= best) return;
+    if (t === n) { best = cost; bestA = a.slice(); return; }
+    for (let j = 0; j < m; j++) if (!used[j] && D[t][j] <= maxD) { used[j] = true; a[t] = j; go(t + 1, cost + D[t][j]); used[j] = false; }
+    a[t] = -1; go(t + 1, cost + maxD);              // 짝 없음은 따라갈 거리만큼의 비용
+  })(0, 0);
+  return bestA;
+}
+function runTracker(det, set) {
+  let tracks = [], nextId = 1;
+  const frames = [];
+  for (let f = 0; f < det.length; f++) {
+    const blobs = det[f].blobs;
+    for (const t of tracks) { t.px = t.x + (set.predict ? t.vx : 0); t.py = t.y + (set.predict ? t.vy : 0); }
+    const D = tracks.map(t => blobs.map(b => Math.hypot(b.cx - t.px, b.cy - t.py)));
+    const a = set.match === 'hung' ? matchHungarian(D, set.dist) : matchGreedy(D, set.dist);
+    const blobId = blobs.map(() => 0), pairs = [];
+    tracks.forEach((t, k) => {
+      const j = a[k];
+      if (j >= 0) {
+        const b = blobs[j], gap = t.missed + 1;
+        t.vx = 0.5 * t.vx + 0.5 * (b.cx - t.lx) / gap; t.vy = 0.5 * t.vy + 0.5 * (b.cy - t.ly) / gap;
+        t.x = t.lx = b.cx; t.y = t.ly = b.cy; t.missed = 0; blobId[j] = t.id;
+        pairs.push({ id: t.id, d: D[k][j], fresh: false });
+      } else {
+        t.missed++;
+        if (set.predict) { t.x = t.px; t.y = t.py; }
+      }
+      t.hist.push([t.x, t.y]); if (t.hist.length > 40) t.hist.shift();
+    });
+    tracks = tracks.filter(t => t.missed <= set.mem);
+    blobs.forEach((b, j) => {
+      if (blobId[j]) return;
+      const t = { id: nextId++, x: b.cx, y: b.cy, lx: b.cx, ly: b.cy, vx: 0, vy: 0, missed: 0, hist: [[b.cx, b.cy]] };
+      tracks.push(t); blobId[j] = t.id; pairs.push({ id: t.id, fresh: true });
+    });
+    frames.push({ blobId, pairs, tracks: tracks.map(t => ({ id: t.id, x: t.x, y: t.y, vx: t.vx, vy: t.vy, missed: t.missed, hist: t.hist.slice() })) });
+  }
+  return { frames, ids: nextId - 1 };
+}
+
+// ───────── 채점: 원문 기준(엇갈린 뒤 다른 ID가 5장면 넘게 이어지면 ID 바뀜 1회, 화면에 있는데 ID 없음 = 놓침) ─────────
+function score(wave, det, tr) {
+  const own = {}, owner = {}, streak = {}, st = { sw: 0, swFrames: [], missFrames: 0, mergeFrames: 0, personIds: [] };
+  for (let f = 0; f < det.length; f++) {
+    const { blobs, vis } = det[f], ids = {};
+    let merged = false, miss = 0;
+    for (const pi of vis) {
+      const j = blobs.findIndex(b => b.persons.includes(pi));
+      if (j < 0) { miss++; ids[pi] = null; continue; }
+      if (blobs[j].persons.length >= 2) { merged = true; ids[pi] = 'merge'; continue; }
+      const id = tr.frames[f].blobId[j]; ids[pi] = id;
+      if (own[pi] == null) {
+        if (owner[id] != null && owner[id] !== pi) { st.sw++; st.swFrames.push(f); }   // 다른 손님의 ID를 물려받음
+        own[pi] = id; owner[id] = owner[id] ?? pi; streak[pi] = 0;
+      } else if (id !== own[pi]) {
+        if (++streak[pi] >= 5) { st.sw++; st.swFrames.push(f); own[pi] = id; owner[id] = owner[id] ?? pi; streak[pi] = 0; }
+      } else streak[pi] = 0;
+    }
+    st.missFrames += miss; if (merged) st.mergeFrames++;
+    st.personIds.push(ids);
+  }
+  return st;
+}
+const LIMIT = { sw: 0, miss: 0.7 };
+function judge(wave, st) {
+  const r = {
+    sw: { key: 'sw', label: 'ID가 바뀐 횟수', val: st.sw, unit: '번' },
+    miss: { key: 'miss', label: '손님이 있는데 ID가 없던 시간', val: st.missFrames / FPS, unit: '초' },
+  };
+  for (const k in r) r[k].pass = r[k].val <= LIMIT[k];
+  const used = wave.checks.map(k => r[k]);
+  return { r, used, passCount: used.filter(x => x.pass).length, all: used.every(x => x.pass) };
+}
+function why(wave, set, st, j, tr) {
+  const t = [];
+  if (!j.r.sw.pass) {
+    if (set.dist <= 2 && tr.ids > wave.people.length * 3) t.push('🏃 손님이 한 장면에 움직인 거리가 따라갈 거리보다 길어서, 장면마다 새 ID가 붙었어요.');
+    else if (set.dist >= 50) t.push('📏 따라갈 거리가 너무 길어서, 떠난 손님의 ID가 화면 반대편에 새로 들어온 손님에게 붙었어요.');
+    else if (set.mem <= 10 && wave.people.some(p => p.hide.length)) t.push('🙈 손님이 숨어 있는 동안 ID를 너무 빨리 지워서, 다시 나왔을 때 새 ID가 붙었어요.');
+    else if (set.mem >= 90) t.push('⏳ 떠난 손님의 ID를 너무 오래 기억해서, 같은 문으로 들어온 다른 손님이 그 ID를 물려받았어요.');
+    else if (set.match === 'greedy' && wave.id === 't4') t.push('🔗 가장 가까운 한 쌍을 먼저 정하다 보니, 나머지 손님의 짝이 어긋났어요.');
+    else if (st.mergeFrames > 0 && !set.predict) t.push('↔ 겹쳐 있던 동안 거리만으로는 누가 누구인지 알 수 없었어요. 헤어질 때 가까운 쪽 ID를 붙이다 보니 뒤바뀌었어요.');
+    else if (st.mergeFrames > 0) t.push('🧍 겹친 채 멈춰 서 있는 동안 속도 정보가 사라져서, 예측으로도 누가 어느 쪽으로 갈지 알 수 없었어요.');
+    else if (set.match === 'greedy') t.push('🔗 가장 가까운 한 쌍을 먼저 정하다 보니, 나머지 손님의 짝이 어긋났어요.');
+    else t.push('ID가 다른 손님에게 넘어갔어요. 타임라인의 빨간 순간을 눌러 확인해 보세요.');
+  }
+  if (!j.r.miss.pass) t.push('손님이 화면에 있는데 덩어리를 못 찾은 시간이 있었어요(1교대 장비의 한계).');
+  if (!t.length) t.push('같은 손님을 끝까지 같은 ID로 이었어요.');
+  return t;
+}
+
+// ───────── 화면 상태 ─────────
+const shop = document.getElementById('shop').getContext('2d');
+const cvEl = document.getElementById('cv'), g = cvEl.getContext('2d');
+const tlEl = document.getElementById('tl'), tl = tlEl.getContext('2d');
+const CELL = cvEl.width / GW;
+const DETS = {};                                       // 웨이브별 1교대 결과(설정과 무관하므로 한 번만 계산)
+const detOf = w => DETS[w.id] || (DETS[w.id] = detect(w));
+let waveIdx = 0, setting = {}, guessPick = null, playing = false, speed = 2;
+let cur = null, prev = null, shownFrame = 0;
+const results = {};
+let finalTries = 0;
+const COLORS = ['#5b8cff', '#ffb020', '#3ecf8e', '#e36bff', '#4fd1e8', '#ff7a7a', '#c4e05a', '#ff9f5b'];
+const idColor = id => COLORS[(id - 1) % COLORS.length];
+
+function select() {
+  const w = WAVES[waveIdx];
+  setting = { ...w.fixed };
+  guessPick = null; cur = null; prev = null; shownFrame = w.pv;
+  document.getElementById('brief').innerHTML = `<b>${w.title}</b> — ${w.brief}${w.final ? '<br>통과 기준마다 별 하나. 별 2개를 노려 보세요.' : ''}`;
+  document.getElementById('result').classList.add('hidden');
+  renderWaves(); renderGuess(); renderPanel(); showFrame(w.pv); drawTimeline(); hud(); updateGo();
+}
+function renderWaves() {
+  const box = document.getElementById('waves'); box.innerHTML = '';
+  WAVES.forEach((w, i) => {
+    const b = document.createElement('button'), r = results[w.id];
+    b.innerHTML = `${w.title}<span class="st">${r == null ? '' : w.final ? '★'.repeat(r) + '☆'.repeat(w.checks.length - r) : r ? '✓' : '✗'}</span>`;
+    if (i === waveIdx) b.classList.add('on');
+    b.onclick = () => { if (playing) return; waveIdx = i; select(); };
+    box.appendChild(b);
+  });
+}
+function renderGuess() {
+  const w = WAVES[waveIdx], box = document.getElementById('guess');
+  box.innerHTML = `<div class="q">${w.guess.q}</div><div class="opts"></div>`;
+  w.guess.opts.forEach((o, k) => {
+    const b = document.createElement('button'); b.textContent = o;
+    if (guessPick === k) b.classList.add('on');
+    b.onclick = () => { if (playing) return; guessPick = k; renderGuess(); updateGo(); };
+    box.querySelector('.opts').appendChild(b);
+  });
+}
+function renderPanel() {
+  const w = WAVES[waveIdx], p = document.getElementById('panel'); p.innerHTML = '';
+  DEVICES.forEach(d => {
+    const isOpen = w.open.includes(d.key);
+    const row = document.createElement('div'); row.className = 'dev';
+    row.innerHTML = `<span class="name">${d.name} <small>(${d.term})</small><i>?</i></span><span class="opts"></span>${isOpen ? '' : '<span class="lock">🔒 이번 웨이브는 고정</span>'}<span class="tip">${d.tip}</span>`;
+    row.querySelector('i').onclick = () => row.querySelector('.tip').classList.toggle('show');
+    d.values.forEach(v => {
+      if (!isOpen && setting[d.key] !== v) return;
+      const b = document.createElement('button'); b.textContent = label(d, v);
+      if (setting[d.key] === v) b.classList.add('on');
+      if (!isOpen) { b.disabled = true; b.classList.add('locked'); }
+      b.onclick = () => { if (playing || !isOpen) return; setting[d.key] = v; renderPanel(); updateGo(); if (!cur) showFrame(shownFrame); };
+      row.querySelector('.opts').appendChild(b);
+    });
+    p.appendChild(row);
+  });
+}
+function updateGo() {
+  const w = WAVES[waveIdx], need = w.open.filter(k => setting[k] == null).map(k => DEVICES.find(d => d.key === k).name);
+  const msg = guessPick == null ? '먼저 짐작을 하나 골라 주세요.' : need.length ? `${need.join(', ')}을(를) 정해 주세요.` : '';
+  document.getElementById('msg').textContent = msg;
+  document.getElementById('go').disabled = playing || !!msg;
+  const stage = guessPick == null ? 1 : need.length ? 2 : 3;
+  [1, 2, 3].forEach(k => { const el = document.getElementById('s' + k); el.classList.toggle('active', !playing && k === stage); el.classList.toggle('done', k < stage); });
+}
+
+// ───────── 그리기 ─────────
+const gray = v => { v = Math.max(0, Math.min(255, v)) | 0; return `rgb(${v},${v},${v})`; };
+function showFrame(f) {
+  const w = WAVES[waveIdx], live = cur && f < cur.upto;
+  shownFrame = f;
+  const ppl = peopleAt(w, f);
+  drawShop(shop, 640, 360, w.lights != null && f >= w.lights, ppl);
+  const det = detOf(w)[f];
+  for (let i = 0; i < GW * GH; i++) {
+    const X = (i % GW) * CELL, Y = ((i / GW) | 0) * CELL;
+    g.fillStyle = gray(det.img[i]); g.fillRect(X, Y, CELL + 0.5, CELL + 0.5);
+    if (det.mask[i]) { g.fillStyle = 'rgba(255,40,40,.35)'; g.fillRect(X, Y, CELL + 0.5, CELL + 0.5); }
+  }
+  if (live) drawTracks(cur.tr.frames[f], cur.set, cur.st.personIds[f], ppl);
+  else drawPreview(w, det);
+  pairsLine(live ? cur.tr.frames[f] : null);
+  if (cur) drawTimeline();
+}
+function drawPreview(w, det) {                        // 시작 전: 덩어리마다 따라갈 거리 원과 예측 화살표를 미리 보여 준다
+  const dets = detOf(w), f = shownFrame, prevDet = f > 0 ? dets[f - 1] : null;
+  for (const b of det.blobs) {
+    if (b.cells.length < 6) continue;
+    const X = b.cx * CELL, Y = b.cy * CELL;
+    if (setting.dist != null) { g.strokeStyle = '#ffd23f'; g.setLineDash([6, 5]); g.lineWidth = 2; g.beginPath(); g.arc(X, Y, setting.dist * CELL, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, 5, 0, Math.PI * 2); g.fill();
+    if (setting.predict && prevDet) {
+      const pb = prevDet.blobs.reduce((a, c) => Math.hypot(c.cx - b.cx, c.cy - b.cy) < Math.hypot(a.cx - b.cx, a.cy - b.cy) ? c : a, prevDet.blobs[0] || b);
+      arrow(X, Y, X + (b.cx - pb.cx) * CELL * 4, Y + (b.cy - pb.cy) * CELL * 4, '#ffd23f');
+    }
+  }
+}
+function arrow(x0, y0, x1, y1, col) {
+  g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  const a = Math.atan2(y1 - y0, x1 - x0); if (Math.hypot(x1 - x0, y1 - y0) < 4) return;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - 10 * Math.cos(a - 0.5), y1 - 10 * Math.sin(a - 0.5)); g.lineTo(x1 - 10 * Math.cos(a + 0.5), y1 - 10 * Math.sin(a + 0.5)); g.closePath(); g.fill();
+}
+function drawTracks(tf, set, pids, ppl) {
+  for (const t of tf.tracks) {
+    const col = idColor(t.id), X = t.x * CELL, Y = t.y * CELL;
+    g.strokeStyle = col; g.lineWidth = 3; g.beginPath();                                     // 지나온 길
+    t.hist.forEach(([x, y], k) => k ? g.lineTo(x * CELL, y * CELL) : g.moveTo(x * CELL, y * CELL)); g.stroke();
+    if (t.missed) {                                                                           // 기억 중인 ID
+      g.setLineDash([6, 4]); g.strokeRect(X - PW * CELL / 2, Y - PH * CELL / 2, PW * CELL, PH * CELL); g.setLineDash([]);
+      const left = (set.mem - t.missed) / FPS;
+      tag(g, X, Y - PH * CELL / 2 - 4, `ID ${t.id} 기억 중 ${left.toFixed(1)}초`, col, true);
+    } else {
+      g.fillStyle = col; g.beginPath(); g.arc(X, Y, 6, 0, Math.PI * 2); g.fill();
+      tag(g, X, Y - PH * CELL / 2 - 4, `ID ${t.id}`, col);
+      g.strokeStyle = col; g.globalAlpha = .55; g.setLineDash([6, 5]); g.lineWidth = 2;        // 따라갈 거리
+      g.beginPath(); g.arc(X + (set.predict ? t.vx * CELL : 0), Y + (set.predict ? t.vy * CELL : 0), set.dist * CELL, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    }
+    if (set.predict && Math.hypot(t.vx, t.vy) > 0.05) arrow(X, Y, X + t.vx * CELL * 4, Y + t.vy * CELL * 4, col);
+  }
+  let mergeTagged = false;
+  for (const p of ppl) {                                                                      // 사람 눈: 손님 머리 위 ID 꼬리표
+    const id = pids[p.pi], sx = (p.x + PW / 2) * 640 / GW, sy = p.y * 360 / GH - 6;
+    if (p.hidden || id === undefined || (id === 'merge' && mergeTagged)) continue;
+    if (id === 'merge') mergeTagged = true;
+    tag(shop, sx, sy, id == null ? 'ID 없음' : id === 'merge' ? '한 덩어리' : `ID ${id}`, id == null || id === 'merge' ? '#9a9aa6' : idColor(id));
+  }
+}
+function tag(ctx, x, y, text, col, dashed) {
+  ctx.font = 'bold 18px sans-serif'; const w = ctx.measureText(text).width + 12;
+  ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(x - w / 2, y - 22, w, 24);
+  ctx.strokeStyle = col; ctx.lineWidth = 2; if (dashed) ctx.setLineDash([4, 3]); ctx.strokeRect(x - w / 2, y - 22, w, 24); ctx.setLineDash([]);
+  ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(text, x, y - 4); ctx.textAlign = 'left';
+}
+function pairsLine(tf) {
+  const el = document.getElementById('pairs');
+  if (!tf) { el.innerHTML = '🔗 <b>짝짓기</b> · 근무 중에 장면마다 어떤 ID가 어느 덩어리와 이어졌는지 여기 나와요. 지금은 미리보기 장면이에요. 장비를 고르면 원과 화살표가 바뀌어요.'; return; }
+  const parts = tf.pairs.map(p => p.fresh ? `<span style="color:${idColor(p.id)}">ID ${p.id} 새로 붙음</span>` : `<span style="color:${idColor(p.id)}">ID ${p.id} ↔ 덩어리 ${p.d.toFixed(1)}칸</span>`);
+  for (const t of tf.tracks) if (t.missed) parts.push(`<span style="color:${idColor(t.id)}">ID ${t.id} 기다리는 중</span>`);
+  el.innerHTML = '🔗 ' + (parts.join('') || '덩어리 없음');
+}
+const TL = { left: 92, ev: 22, row1: 34, row2: 62, h: 20 };
+function drawTimeline() {
+  const w = WAVES[waveIdx], W = tlEl.width, span = W - TL.left - 8;
+  const fx = f => TL.left + (f / w.frames) * span;
+  tl.clearRect(0, 0, W, tlEl.height);
+  tl.font = '13px sans-serif'; tl.textBaseline = 'middle';
+  for (const [f, txt] of w.events) {
+    tl.fillStyle = '#9a9aa6'; tl.fillRect(fx(f), TL.ev + 2, 1, tlEl.height - TL.ev - 6);
+    tl.fillStyle = '#e9e9ee'; tl.textAlign = 'left'; tl.fillText(txt, fx(f) + 3, 11);
+  }
+  for (const [run, y, name] of [[cur, TL.row1, '이번'], [prev, TL.row2, '직전']]) {
+    tl.textAlign = 'left'; tl.fillStyle = '#9a9aa6'; tl.font = '13px sans-serif';
+    tl.fillText(name, 4, y + TL.h / 2);
+    tl.fillStyle = '#2a2b31'; tl.fillRect(TL.left, y, span, TL.h);
+    if (!run) continue;
+    const det = detOf(w);
+    for (let f = 0; f < run.upto; f++) {
+      const ids = Object.values(run.st.personIds[f]);
+      tl.fillStyle = ids.includes('merge') ? '#ffb020' : ids.includes(null) ? '#8a8a96' : ids.length ? '#2f6b52' : '#2a2b31';
+      tl.fillRect(fx(f), y, Math.max(1, span / w.frames + 0.5), TL.h);
+    }
+    for (const f of run.st.swFrames) if (f < run.upto) { tl.fillStyle = '#ff5d5d'; tl.fillRect(fx(f) - 2, y - 2, 5, TL.h + 4); }
+  }
+  if (cur) { tl.fillStyle = '#fff'; tl.fillRect(fx(shownFrame) - 1, TL.row1 - 4, 2, TL.row2 + TL.h - TL.row1 + 8); }
+}
+function hud(acc, f, total) {
+  const h = document.getElementById('hud');
+  if (!acc) { h.innerHTML = ''; return; }
+  h.innerHTML = `<span>시간 <b>${f}/${total}</b></span><span>ID 바뀜 <b>${acc.sw}</b>번</span><span>지금까지 만든 ID <b>${acc.ids}</b>개 (손님 ${WAVES[waveIdx].people.length}명)</span>`;
+}
+tlEl.onclick = e => {
+  if (playing || !cur) return;
+  const r = tlEl.getBoundingClientRect(), x = (e.clientX - r.left) * tlEl.width / r.width;
+  const w = WAVES[waveIdx], span = tlEl.width - TL.left - 8;
+  showFrame(Math.max(0, Math.min(w.frames - 1, Math.round((x - TL.left) / span * w.frames))));
+};
+document.getElementById('speed').onclick = e => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; e.target.textContent = `속도 ×${speed}`; };
+function runAll(w, set) {
+  const det = detOf(w), tr = runTracker(det, set), st = score(w, det, tr);
+  return { tr, st };
+}
+document.getElementById('go').onclick = () => {
+  if (playing) return;
+  const w = WAVES[waveIdx];
+  if (cur) prev = cur;
+  const { tr, st } = runAll(w, setting);
+  cur = { tr, st, set: { ...setting }, upto: 0 };
+  playing = true; updateGo();
+  document.getElementById('result').classList.add('hidden');
+  let f = 0;
+  function step() {
+    cur.upto = f + 1; showFrame(f);
+    hud({ sw: st.swFrames.filter(x => x <= f).length, ids: Math.max(0, ...tr.frames[f].tracks.map(t => t.id), ...tr.frames.slice(0, f + 1).flatMap(x => x.pairs.map(p => p.id))) }, f + 1, w.frames);
+    f++;
+    if (f >= w.frames) { playing = false; updateGo(); finish(w); return; }
+    setTimeout(step, 1000 / FPS / speed);
+  }
+  step();
+};
+function finish(w) {
+  const st = cur.st, set = cur.set, j = judge(w, st);
+  if (w.final) finalTries++;
+  results[w.id] = w.final ? Math.max(results[w.id] || 0, j.passCount) : (results[w.id] || j.all);
+  const gq = w.guess, gOk = guessPick === gq.ans;
+  const box = document.getElementById('result');
+  box.classList.remove('hidden');
+  box.innerHTML = `<b>${w.final ? '★'.repeat(j.passCount) + '☆'.repeat(j.used.length - j.passCount) : j.all ? '<span class="pass">통과</span>' : '<span class="fail">실패</span>'}</b>
+    ${j.used.map(x => `<div class="c"><span>${x.label}</span><span class="${x.pass ? 'pass' : 'fail'}">${x.key === 'miss' ? x.val.toFixed(1) : x.val}${x.unit} <span class="legend">(기준 ${LIMIT[x.key]}${x.unit}${x.key === 'miss' ? ' 이하' : ''})</span></span></div>`).join('')}
+    <div class="why">${why(w, set, st, j, cur.tr).join('<br>')}</div>
+    ${gq.hideAns && finalTries < 3 ? '' : `<div class="why legend">짐작 확인: ${gOk ? '맞았어요.' : `정답은 "${gq.opts[gq.ans]}"예요.`} ${w.final ? '' : '다른 값으로 바꿔 돌려 보면 직접 확인할 수 있어요.'}</div>`}
+    ${w.final && finalTries < 3 ? '<div class="why" style="color:var(--warn)">설정을 바꿔 다시 도전해 보세요. 타임라인의 직전 띠와 비교해 보세요.</div>' : ''}
+    ${w.final && finalTries >= 3 ? `<div class="why" style="color:var(--warn)"><b>사실 별 2개는 어떤 설정으로도 안 돼요.</b> 두 사람이 겹친 채 멈춰 서면 장비가 가진 정보는 "덩어리 하나의 위치"뿐이에요. 헤어질 때 누가 어느 쪽으로 갈지는 거리로도, 속도로도 알 수 없어요.<br>여러분은 왼쪽 화면에서 흰 셔츠와 어두운 외투를 보고 바로 구분했죠. 장비도 <b>겉모습</b>을 봐야 해요. <a href="shift3.html">3교대</a>에서는 겉모습의 무늬(특징점)로 같은 물체를 다시 알아보는 장비를 다뤄요.</div>` : ''}`;
+  renderWaves();
+}
+select();
+</script>
+</body>
+</html>

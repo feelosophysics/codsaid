@@ -103,6 +103,7 @@ uv run python -m src.app
 | 이럴 때 | 여기를 보세요 |
 | --- | --- |
 | 교차 장면을 시간에 따라 재생하며 추적기 설정을 바꿔 보고 싶어요 | [`study/a3-2.html`](study/a3-2.html): 브라우저로 열면 돼요. 인터넷이 필요 없어요 |
+| 야간 관제실 근무를 맡아 배경 모델, 추적, 겉모습 매칭을 차례로 직접 다뤄 보고 싶어요 | [`study/night-shift/index.html`](study/night-shift/index.html): 1–3교대로 이어지는 시나리오예요. 브라우저로 바로 열려요 |
 | 한 프레임이 처리되는 과정을 코드로 따라가고 싶어요 | [`notebooks/tracking_walkthrough.ipynb`](notebooks/tracking_walkthrough.ipynb): 마스크, 거리 행렬, ID 갱신을 직접 실행해요 |
 | 미션 보고서 전체를 보고 싶어요 | [`REPORT.md`](REPORT.md): 측정 기준, 기록표, 배경 모델 비교, 딥러닝이 필요한 이유까지 있어요 |
 | 추적 규칙 실물이 궁금해요 | [`src/tracker.py`](src/tracker.py): 거리 계산, 매칭, ID 삭제·생성이 있어요 |

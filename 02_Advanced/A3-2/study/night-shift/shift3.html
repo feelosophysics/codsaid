@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>야간 관제실 — 3교대: 겉모습으로 찾기</title>
+<style>
+:root{--bg:#15161a;--fg:#e9e9ee;--muted:#9a9aa6;--card:#1e1f25;--line:#33343c;--accent:#5b8cff;--ok:#3ecf8e;--bad:#ff5d5d;--warn:#ffb020}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,"Segoe UI","Malgun Gothic",sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:1.25rem;margin:.2em 0}
+.shifts{font-size:.85rem;color:var(--muted)}
+.shifts a{color:var(--accent)}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 12px}
+.waves{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.waves button{flex:1 1 150px;text-align:left}
+.waves button .st{float:right}
+button{font:inherit;font-size:.9rem;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+button.go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button.locked:disabled{opacity:1;border-style:dashed;color:var(--muted)}
+.brief{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.brief b{color:var(--warn)}
+figure{margin:0}
+figcaption{font-size:.85rem;color:var(--muted);margin:4px 2px 0}
+figcaption b{color:var(--fg)}
+canvas{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line);background:#000}
+#tl{cursor:pointer;background:var(--card);margin-top:6px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.dev{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0}
+.dev .name{min-width:240px;font-weight:700}
+.dev .name small{font-weight:400;color:var(--muted)}
+.dev .name i{font-style:normal;color:var(--muted);cursor:help;border:1px solid var(--line);border-radius:50%;padding:0 6px;margin-left:4px;font-size:.8rem}
+.dev .opts{display:flex;gap:4px;flex-wrap:wrap}
+.dev .opts button{min-width:52px}
+.dev .lock{font-size:.8rem;color:var(--muted)}
+.tip{display:none;color:var(--muted);font-size:.85rem;flex-basis:100%}
+.tip.show{display:block}
+.guess .q{font-weight:700;margin-bottom:6px}
+.guess .opts{display:flex;flex-direction:column;gap:4px}
+.guess .opts button{text-align:left}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.msg{color:var(--warn);font-size:.88rem}
+.c{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;gap:8px}
+.pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}
+.why{margin-top:8px}
+.legend{color:var(--muted);font-size:.82rem}
+.legend b.g{color:var(--ok)}.legend b.r{color:var(--bad)}
+.hidden{display:none}
+.note{color:var(--muted);font-size:.8rem;margin-top:16px}
+.prep{display:grid;gap:8px}
+.step{border:1px solid var(--line);border-radius:8px;padding:8px 10px;opacity:.75}
+.step.active{opacity:1;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.step.done{opacity:.9}
+.sh{font-weight:700;font-size:.9rem;margin-bottom:4px}
+.step.active .sh::after{content:"  ← 지금 할 일";color:var(--accent);font-weight:400}
+.mag{background:var(--card);border:1px solid #c9a227;border-radius:10px;padding:8px 12px;margin-top:8px;font-size:.88rem}
+.mag canvas{border:none;background:transparent;margin:4px 0}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:400}
+.qs li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<div class="shifts"><a href="index.html">1교대 · 배경 모델</a> · <a href="shift2.html">2교대 · 추적</a> · <b>3교대 · 겉모습</b></div>
+<h1>야간 관제실 · 3교대</h1>
+<p class="sub">점장이 사진 한 장을 줬어요. "이 과자 상자가 진열대에 놓이면 알려 줘." 위치가 아니라 <b>겉모습</b>으로 찾는 장비예요.</p>
+
+<div class="waves" id="waves"></div>
+<div class="brief" id="brief"></div>
+
+<div class="box prep">
+  <div class="step" id="s1"><div class="sh">① 먼저 짐작</div><div class="guess" id="guess"></div></div>
+  <div class="step" id="s2"><div class="sh">② 장비 정하기</div><div id="panel"></div></div>
+  <div class="step" id="s3"><div class="row"><button class="go" id="go">③ 근무 시작 ▶</button><button id="speed">속도 ×2</button><span class="msg" id="msg"></span></div></div>
+</div>
+
+<figure><canvas id="match" width="800" height="380"></canvas>
+<figcaption><b>왼쪽</b> 점장이 준 기준 사진 · <b>오른쪽</b> 진열대 카메라. 노란 점 = 특징점(밝기가 확 꺾이는 모서리), 선 = 짝지어진 특징점(<b class="g" style="color:var(--ok)">초록</b> 진짜 상자 위, <b style="color:var(--bad)">빨강</b> 엉뚱한 곳). <b>기준 사진의 점을 누르면 돋보기</b></figcaption></figure>
+<div class="mag"><div>🔍 <b>특징점 돋보기</b> · <span id="bitsTxt"></span></div><canvas id="bits" width="800" height="58"></canvas>
+<div class="legend">특징점 하나를 주변 밝기 비교 128번으로 요약한 지문이에요(흰 칸 = "앞 점이 더 어둡다"). 위 줄 = 기준 사진, 아래 줄 = 카메라 사진에서 가장 닮은 점. 빨간 표시 = 서로 다른 칸.</div></div>
+<canvas id="tl" width="960" height="70"></canvas>
+<div class="legend">사진 띠: 📦 진짜 상자가 있는 사진, 🟧 닮은 상자만 있는 사진 · 근무 후 ✓/✗ 표시. 띠를 누르면 그 사진을 다시 볼 수 있어요</div>
+<div class="box hidden" id="result"></div>
+<div class="box" id="table"></div>
+
+<p class="note">그레이박스(시제품) · 특징점 찾기(FAST), 지문 만들기(BRIEF), 방향 맞추기를 단순화해 직접 구현했어요. 실제 ORB는 크기 변화에 대비한 여러 해상도(피라미드)도 쓰지만 여기서는 뺐어요. 원리는 같지만 수치는 OpenCV 실측과 다를 수 있어요.</p>
+</main>
+
+<script>
+"use strict";
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// ───────── 장면 그리기 ─────────
+const SW = 320, SH = 180, RW = 96, RH = 116, BOX_Y = 88;
+const SLOTS = [70, 160, 250];
+function drawBox(ctx, kind) {                       // 가운데 기준 64×84 과자 상자. target = 찾을 상자, decoy = 색만 닮은 다른 상자
+  ctx.fillStyle = '#e8742a'; ctx.fillRect(-32, -42, 64, 84);
+  ctx.strokeStyle = '#3b1d0b'; ctx.lineWidth = 2; ctx.strokeRect(-31, -41, 62, 82);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 13px "Malgun Gothic",sans-serif';
+  if (kind === 'target') {
+    ctx.fillStyle = '#fff4dc'; ctx.fillRect(-27, -36, 54, 18);
+    ctx.fillStyle = '#1b1b1b'; ctx.fillText('바삭칩', 0, -27);
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(12, 8); ctx.lineTo(-12, 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(-3, -1, 6, 6);
+    ctx.fillStyle = '#fff4dc'; for (const x of [-18, -6, 6, 18]) { ctx.beginPath(); ctx.arc(x, 17, 3, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#1b1b1b'; let x = -20; for (const w of [2, 1, 3, 1, 2, 2, 1, 3, 1, 2]) { ctx.fillRect(x, 26, w, 11); x += w + 2; }
+  } else {
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(0, -18, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-22, 4); for (let k = 0; k < 6; k++) ctx.lineTo(-22 + (k + 1) * 7.3, k % 2 ? 4 : 12); ctx.stroke();
+    ctx.fillStyle = '#fff4dc'; ctx.fillRect(-27, 20, 54, 17);
+    ctx.fillStyle = '#1b1b1b'; ctx.fillText('바싹칩', 0, 29);
+  }
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+function drawShelf(ctx) {
+  ctx.fillStyle = '#3a3f4a'; ctx.fillRect(0, 0, SW, SH);
+  const R = rng(5);
+  const words = ['우유', '라면', '콜라', '김', '쌀', '두부', '빵', '잼'];
+  for (const [y0, y1] of [[2, 34], [140, 176]]) {                 // 위·아래 칸의 다른 상품들
+    let x = 4;
+    while (x < SW - 30) {
+      const w = 22 + Math.floor(R() * 22), h = (y1 - y0) - Math.floor(R() * 8);
+      ctx.fillStyle = `hsl(${Math.floor(R() * 360)},${30 + R() * 40}%,${35 + R() * 25}%)`; ctx.fillRect(x, y1 - h, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = '10px "Malgun Gothic",sans-serif'; ctx.fillText(words[Math.floor(R() * words.length)], x + 3, y1 - h + 13);
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x, y1 - 6, w, 2);
+      x += w + 4 + Math.floor(R() * 6);
+    }
+  }
+  ctx.fillStyle = '#6b5137'; ctx.fillRect(0, 34, SW, 6); ctx.fillRect(0, 134, SW, 6); ctx.fillRect(0, 176, SW, 4);
+}
+function drawItem(ctx, it, cx, cy) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate((it.rot || 0) * Math.PI / 180);
+  if (it.tilt) { const c = Math.cos(it.tilt * Math.PI / 180); ctx.transform(c, 0.18 * (1 - c), 0, 1, 0, 0); }   // 옆으로 비스듬히 돌린 상자(원근 근사)
+  drawBox(ctx, it.kind); ctx.restore();
+  if (it.occ) {                                                       // 손님 손이 오른쪽부터 가림
+    const x0 = cx + 32 - it.occ * 64;
+    ctx.fillStyle = '#c9946a'; ctx.beginPath(); ctx.roundRect(x0, cy - 46, cx + 44 - x0, 92, 10); ctx.fill();
+    ctx.strokeStyle = '#9c6c48'; ctx.lineWidth = 2;
+    for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x0, cy - 46 + k * 23); ctx.lineTo(x0 + 14, cy - 46 + k * 23); ctx.stroke(); }
+  }
+}
+function toGray(c, w, h) {
+  const d = c.getContext('2d').getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+  for (let i = 0; i < g.length; i++) g[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+  return g;
+}
+function renderShot(shot, seed) {
+  const c = document.createElement('canvas'); c.width = SW; c.height = SH; const ctx = c.getContext('2d');
+  drawShelf(ctx);
+  shot.items.forEach(it => drawItem(ctx, it, SLOTS[it.slot], BOX_Y));
+  const gray = toGray(c, SW, SH), R = rng(seed);
+  for (let i = 0; i < gray.length; i++) {
+    if (shot.dark) gray[i] = gray[i] * shot.dark + 6;               // 조명이 어두워짐
+    gray[i] += (R() - 0.5) * 12;                                     // 카메라 잡음
+  }
+  if (shot.dark) {                                                    // 화면에 보이는 사진도 어둡게
+    const id = ctx.getImageData(0, 0, SW, SH);
+    for (let i = 0; i < id.data.length; i += 4) for (let k = 0; k < 3; k++) id.data[i + k] *= shot.dark;
+    ctx.putImageData(id, 0, 0);
+  }
+  return { canvas: c, gray };
+}
+function renderRef() {
+  const c = document.createElement('canvas'); c.width = RW; c.height = RH; const ctx = c.getContext('2d');
+  ctx.fillStyle = '#3a3f4a'; ctx.fillRect(0, 0, RW, RH);
+  ctx.save(); ctx.translate(RW / 2, RH / 2); drawBox(ctx, 'target'); ctx.restore();
+  return { canvas: c, gray: toGray(c, RW, RH) };
+}
+
+// ───────── 특징점 장비: FAST(모서리 찾기) → 방향 → BRIEF(지문) ─────────
+const CIRCLE = [[0, -3], [1, -3], [2, -2], [3, -1], [3, 0], [3, 1], [2, 2], [1, 3], [0, 3], [-1, 3], [-2, 2], [-3, 1], [-3, 0], [-3, -1], [-2, -2], [-1, -3]];
+const FAST_T = 20, MARGIN = 15, NBITS = 128;
+function blur(g, w, h) {                            // 지문을 잡음에 덜 흔들리게 5×5 평균
+  const o = new Float32Array(g.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) { s += g[yy * w + xx]; n++; } }
+    o[y * w + x] = s / n;
+  }
+  return o;
+}
+function fast(g, w, h, maxN) {
+  const score = new Float32Array(w * h), out = [];
+  for (let y = MARGIN; y < h - MARGIN; y++) for (let x = MARGIN; x < w - MARGIN; x++) {
+    const p = g[y * w + x], cls = new Int8Array(32);
+    let nb = 0, nd = 0;
+    for (let k = 0; k < 16; k++) { const v = g[(y + CIRCLE[k][1]) * w + x + CIRCLE[k][0]]; const c = v > p + FAST_T ? 1 : v < p - FAST_T ? -1 : 0; cls[k] = cls[k + 16] = c; if (c > 0) nb++; else if (c < 0) nd++; }
+    if (nb < 9 && nd < 9) continue;
+    let run = 0, best = 0, prev = 0;
+    for (let k = 0; k < 32; k++) { if (cls[k] !== 0 && cls[k] === prev) run++; else run = cls[k] !== 0 ? 1 : 0; prev = cls[k]; best = Math.max(best, run); }
+    if (best < 9) continue;
+    let s = 0; for (let k = 0; k < 16; k++) s += Math.max(0, Math.abs(g[(y + CIRCLE[k][1]) * w + x + CIRCLE[k][0]] - p) - FAST_T);
+    score[y * w + x] = s;
+  }
+  for (let y = MARGIN; y < h - MARGIN; y++) for (let x = MARGIN; x < w - MARGIN; x++) {
+    const s = score[y * w + x]; if (!s) continue;
+    let isMax = true;
+    for (let dy = -2; dy <= 2 && isMax; dy++) for (let dx = -2; dx <= 2; dx++) if ((dx || dy) && score[(y + dy) * w + x + dx] > s) { isMax = false; break; }
+    if (isMax) out.push({ x, y, s });
+  }
+  out.sort((a, b) => b.s - a.s);
+  return out.slice(0, maxN);
+}
+const PAIRS = (() => {                              // 지문용 비교 쌍 128개 (가운데 근처에 몰리게)
+  const R = rng(42), gauss = () => { let s = 0; for (let k = 0; k < 4; k++) s += R() - 0.5; return s * 2.4 * 4; }, cl = v => Math.max(-11, Math.min(11, v));
+  return Array.from({ length: NBITS }, () => [cl(gauss()), cl(gauss()), cl(gauss()), cl(gauss())]);
+})();
+function describe(gb, w, kps, orient) {
+  for (const k of kps) {
+    let m10 = 0, m01 = 0;
+    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) if (dx * dx + dy * dy <= 49) { const v = gb[(k.y + dy) * w + k.x + dx]; m10 += dx * v; m01 += dy * v; }
+    k.angle = Math.atan2(m01, m10);
+    const a = orient ? k.angle : 0, c = Math.cos(a), s = Math.sin(a), d = new Uint32Array(NBITS / 32);
+    const at = (px, py) => gb[(k.y + Math.round(px * s + py * c)) * w + k.x + Math.round(px * c - py * s)];
+    PAIRS.forEach(([x1, y1, x2, y2], b) => { if (at(x1, y1) < at(x2, y2)) d[b >> 5] |= 1 << (b & 31); });
+    k.desc = d;
+  }
+  return kps;
+}
+const popcnt = v => { v = v - ((v >>> 1) & 0x55555555); v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24; };
+const hamming = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += popcnt(a[i] ^ b[i]); return s; };
+const bit = (d, b) => (d[b >> 5] >>> (b & 31)) & 1;
+function features(gray, w, h, maxN, orient) { const gb = blur(gray, w, h); return describe(gb, w, fast(gray, w, h, maxN), orient); }
+function matchAll(refK, sceneK, thr) {              // 기준 사진의 점마다 가장 닮은 카메라 점을 찾고, 기준 이하만 짝으로 인정
+  const best = refK.map((r, i) => { let bj = -1, bd = 999; sceneK.forEach((q, j) => { const d = hamming(r.desc, q.desc); if (d < bd) { bd = d; bj = j; } }); return { i, j: bj, d: bd }; });
+  const used = new Map(), out = [];
+  for (const m of best.filter(m => m.d <= thr).sort((a, b) => a.d - b.d)) if (!used.has(m.j)) { used.set(m.j, 1); out.push(m); }
+  return { best, matches: out };
+}
+
+// ───────── 웨이브 ─────────
+const T = (slot, o = {}) => ({ kind: 'target', slot, ...o }), D = (slot, o = {}) => ({ kind: 'decoy', slot, ...o });
+const WAVES = [
+  { id: 'o1', title: '① 정면', open: ['thr'], fixed: { orient: 1, min: 16 },
+    brief: '진짜 상자와 <b>닮은 상자</b>(바싹칩)가 섞여 놓여요. 이번엔 <b>닮음 기준</b>만 정해요.',
+    shots: [{ items: [T(1)], cond: '정면' }, { items: [D(1)] }, { items: [D(0), T(2)], cond: '정면' }, { items: [D(2)] }],
+    guess: { q: '닮음 기준을 아주 느슨하게 하면 어떻게 될까요?', opts: ['닮은 상자까지 진짜로 착각한다', '진짜 상자를 못 찾는다', '아무 차이가 없다'], ans: 0 },
+    checks: ['miss', 'fa'] },
+  { id: 'o2', title: '② 돌아간 상자', open: ['orient'], fixed: { thr: 20, min: 24 },
+    brief: '손님이 상자를 <b>비스듬히 돌려</b> 놓고 갔어요. 이번엔 <b>방향 맞추기</b>만 정해요.',
+    shots: [{ items: [T(1, { rot: 30 })], cond: '30도 회전' }, { items: [D(0, { rot: 30 })] }, { items: [T(2, { rot: 60 })], cond: '60도 회전' }, { items: [D(1, { rot: -45 })] }],
+    guess: { q: '방향 맞추기를 끄면 돌아간 상자는 어떻게 될까요?', opts: ['지문이 달라져서 못 찾는다', '똑같이 찾는다', '닮은 상자로 착각한다'], ans: 0 },
+    checks: ['miss', 'fa'] },
+  { id: 'o3', title: '③ 가려진 상자', open: ['min'], fixed: { thr: 8, orient: 1 },
+    brief: '손님 <b>손이 상자를 가린</b> 채 사진이 찍혔어요. 이번엔 <b>몇 개 맞아야 "찾음"</b>인지만 정해요.',
+    shots: [{ items: [T(1, { occ: 0.3 })], cond: '30% 가림' }, { items: [D(0)] }, { items: [T(2, { occ: 0.5 })], cond: '50% 가림' }, { items: [D(1, { occ: 0.3 })] }],
+    guess: { q: '"찾음"에 필요한 짝 수를 아주 많이(40개) 하면 어떻게 될까요?', opts: ['많이 가려진 진짜 상자를 놓친다', '닮은 상자에 더 잘 속는다', '아무 차이가 없다'], ans: 0 },
+    checks: ['miss', 'fa'] },
+  { id: 'o4', title: '④ 실전: 진열대의 하룻밤', open: ['thr', 'orient', 'min'], fixed: {}, final: true,
+    brief: '상자가 <b>옆으로 비스듬히</b> 놓이고, <b>조명이 어두워지고</b>, 손에 가리기도 해요. 닮은 상자도 섞여 있어요. 장비 세 개를 모두 정하고 버텨야 해요.',
+    shots: [{ items: [T(1, { tilt: 60 })], cond: '옆으로 60도' }, { items: [D(0)] }, { items: [T(2)], dark: 0.4, cond: '어두운 조명' }, { items: [D(1, { rot: 20 })] }, { items: [T(0, { occ: 0.5, rot: 20 })], cond: '50% 가림+회전' }, { items: [D(2)], dark: 0.4 }],
+    guess: { q: '설정 하나로 별 2개(놓침 없음·헛탐지 없음)를 받을 수 있을까요?', opts: ['잘 고르면 가능하다', '어떤 설정으로도 불가능하다'], ans: 1, hideAns: true },
+    checks: ['miss', 'fa'] },
+];
+const DEVICES = [
+  { key: 'thr', name: '닮음 기준', term: '해밍 거리 문턱', values: [4, 8, 20, 40], labels: ['아주 엄격', '엄격', '느슨', '아주 느슨'],
+    tip: '두 지문(128칸)에서 서로 다른 칸이 몇 개까지면 "같은 점"으로 볼지예요. 엄격할수록 다른 칸이 적어야 짝이 돼요. 돋보기에서 다른 칸 수를 직접 볼 수 있어요.' },
+  { key: 'orient', name: '방향 맞추기', term: 'ORB의 O, Oriented', values: [0, 1], labels: ['끄기', '켜기'],
+    tip: '지문을 만들기 전에 점 주변이 밝은 쪽을 "위"로 돌려 맞춰요. 상자가 돌아가 있어도 같은 지문이 나오게 하려는 거예요.' },
+  { key: 'min', name: '몇 개 맞아야 "찾음"', term: '최소 매칭 수', values: [4, 16, 24, 40], labels: ['4개', '16개', '24개', '40개'],
+    tip: '짝지어진 특징점이 이 수 이상이면 "TARGET DETECTED"를 띄워요. 우연히 맞는 짝 몇 개에 속지 않으려고 둔 기준이에요.' },
+];
+const label = (d, v) => d.labels[d.values.indexOf(v)];
+
+// ───────── 계산 (사진은 설정과 무관하므로 한 번만) ─────────
+const REF = renderRef(), REF_K = [features(REF.gray, RW, RH, 80, 0), features(REF.gray, RW, RH, 80, 1)];
+const SHOTS = {};
+function shotOf(w, k) {
+  const key = w.id + k;
+  if (!SHOTS[key]) { const r = renderShot(w.shots[k], 900 + WAVES.indexOf(w) * 10 + k); r.kps = [features(r.gray, SW, SH, 300, 0), features(r.gray, SW, SH, 300, 1)]; SHOTS[key] = r; }
+  return SHOTS[key];
+}
+function runWave(w, set) {
+  const refK = REF_K[set.orient];
+  return w.shots.map((shot, k) => {
+    const s = shotOf(w, k), sk = s.kps[set.orient], { best, matches } = matchAll(refK, sk, set.thr);
+    const tgt = shot.items.find(it => it.kind === 'target'), tc = tgt ? SLOTS[tgt.slot] : null;
+    const onT = q => tc != null && Math.hypot(q.x - tc, q.y - BOX_Y) < 48;
+    const good = matches.filter(m => onT(sk[m.j])).length, bad = matches.length - good;
+    const detected = matches.length >= set.min, has = !!tgt;
+    const hit = has && detected && good >= bad;
+    return { best, matches, good, bad, detected, has, hit, miss: has && !hit, fa: !has && detected, wrong: has && detected && good < bad,
+      onTarget: sk.filter(onT).length, sk };
+  });
+}
+function judge(w, res) {
+  const r = {
+    miss: { key: 'miss', label: '진짜 상자를 놓친 사진', val: res.filter(x => x.miss).length },
+    fa: { key: 'fa', label: '닮은 상자에 속은 사진(헛탐지)', val: res.filter(x => x.fa || x.wrong).length },
+  };
+  for (const k in r) r[k].pass = r[k].val === 0;
+  const used = w.checks.map(k => r[k]);
+  return { r, used, passCount: used.filter(x => x.pass).length, all: used.every(x => x.pass) };
+}
+function why(w, set, res, j) {
+  const t = [];
+  if (!j.r.miss.pass) {
+    const m = res.map((x, k) => [x, w.shots[k]]).filter(([x]) => x.miss);
+    for (const [x, shot] of m) {
+      const it = shot.items.find(i => i.kind === 'target');
+      t.push(`📦 ${shot.cond}: 짝 ${x.matches.length}개 < 필요 ${set.min}개. ` + (
+        it.tilt ? '옆으로 돌아가 상자 무늬가 눌려 보이니 지문 자체가 달라졌어요. 방향 맞추기는 화면 안에서 도는 회전만 바로잡아요.'
+        : shot.dark ? '어두워지니 밝기 차이가 줄어 모서리(특징점) 자체가 덜 찾아졌어요.'
+        : it.rot && !set.orient ? '상자가 돌아가 있는데 방향을 맞추지 않아서, 같은 점인데도 지문이 달라졌어요.'
+        : it.occ ? '손에 가린 만큼 특징점이 사라졌어요.'
+        : set.thr <= 4 ? '닮음 기준이 너무 엄격해서, 카메라 잡음으로 몇 칸만 달라도 짝으로 인정하지 않았어요.'
+        : '짝이 모자랐어요.'));
+    }
+  }
+  if (!j.r.fa.pass) t.push(set.thr >= 20 ? '🟧 닮음 기준이 느슨해서 닮은 상자·다른 상품의 점까지 짝이 됐어요.' : set.min <= 4 ? '🟧 필요한 짝 수가 너무 적어서, 우연히 맞은 몇 개에 속았어요.' : '🟧 닮은 상자의 무늬가 비슷해서 짝이 많이 생겼어요.');
+  if (!t.length) t.push('진짜 상자만 정확히 찾았어요.');
+  return t;
+}
+
+// ───────── 화면 ─────────
+const mc = document.getElementById('match').getContext('2d');
+const bc = document.getElementById('bits').getContext('2d');
+const tlEl = document.getElementById('tl'), tl = tlEl.getContext('2d');
+const RX = 14, RY = 110, RS = 1.25, SX = 150, SY = 10, SS = 2;
+let waveIdx = 0, setting = {}, guessPick = null, playing = false, speed = 2;
+let cur = null, prev = null, shown = 0, pickRef = null;
+const results = {}, table = {};
+let finalTries = 0;
+
+function select() {
+  const w = WAVES[waveIdx];
+  setting = { ...w.fixed }; guessPick = null; cur = null; prev = null; shown = 0; pickRef = null;
+  document.getElementById('brief').innerHTML = `<b>${w.title}</b> — ${w.brief}${w.final ? '<br>통과 기준마다 별 하나. 별 2개를 노려 보세요.' : ''}`;
+  document.getElementById('result').classList.add('hidden');
+  renderWaves(); renderGuess(); renderPanel(); showShot(0); updateGo();
+}
+function renderWaves() {
+  const box = document.getElementById('waves'); box.innerHTML = '';
+  WAVES.forEach((w, i) => {
+    const b = document.createElement('button'), r = results[w.id];
+    b.innerHTML = `${w.title}<span class="st">${r == null ? '' : w.final ? '★'.repeat(r) + '☆'.repeat(w.checks.length - r) : r ? '✓' : '✗'}</span>`;
+    if (i === waveIdx) b.classList.add('on');
+    b.onclick = () => { if (playing) return; waveIdx = i; select(); };
+    box.appendChild(b);
+  });
+}
+function renderGuess() {
+  const w = WAVES[waveIdx], box = document.getElementById('guess');
+  box.innerHTML = `<div class="q">${w.guess.q}</div><div class="opts"></div>`;
+  w.guess.opts.forEach((o, k) => {
+    const b = document.createElement('button'); b.textContent = o;
+    if (guessPick === k) b.classList.add('on');
+    b.onclick = () => { if (playing) return; guessPick = k; renderGuess(); updateGo(); };
+    box.querySelector('.opts').appendChild(b);
+  });
+}
+function renderPanel() {
+  const w = WAVES[waveIdx], p = document.getElementById('panel'); p.innerHTML = '';
+  DEVICES.forEach(d => {
+    const isOpen = w.open.includes(d.key);
+    const row = document.createElement('div'); row.className = 'dev';
+    row.innerHTML = `<span class="name">${d.name} <small>(${d.term})</small><i>?</i></span><span class="opts"></span>${isOpen ? '' : '<span class="lock">🔒 이번 웨이브는 고정</span>'}<span class="tip">${d.tip}</span>`;
+    row.querySelector('i').onclick = () => row.querySelector('.tip').classList.toggle('show');
+    d.values.forEach(v => {
+      if (!isOpen && setting[d.key] !== v) return;
+      const b = document.createElement('button'); b.textContent = label(d, v);
+      if (setting[d.key] === v) b.classList.add('on');
+      if (!isOpen) { b.disabled = true; b.classList.add('locked'); }
+      b.onclick = () => { if (playing || !isOpen) return; setting[d.key] = v; renderPanel(); updateGo(); if (!cur) showShot(shown); };
+      row.querySelector('.opts').appendChild(b);
+    });
+    p.appendChild(row);
+  });
+}
+function updateGo() {
+  const w = WAVES[waveIdx], need = w.open.filter(k => setting[k] == null).map(k => DEVICES.find(d => d.key === k).name);
+  const msg = guessPick == null ? '먼저 짐작을 하나 골라 주세요.' : need.length ? `${need.join(', ')}을(를) 정해 주세요.` : '';
+  document.getElementById('msg').textContent = msg;
+  document.getElementById('go').disabled = playing || !!msg;
+  const stage = guessPick == null ? 1 : need.length ? 2 : 3;
+  [1, 2, 3].forEach(k => { const el = document.getElementById('s' + k); el.classList.toggle('active', !playing && k === stage); el.classList.toggle('done', k < stage); });
+}
+function showShot(k) {
+  const w = WAVES[waveIdx], s = shotOf(w, k), live = cur && k < cur.upto, o = setting.orient ?? 1;
+  shown = k;
+  mc.fillStyle = '#15161a'; mc.fillRect(0, 0, 800, 380);
+  mc.imageSmoothingEnabled = false;
+  mc.drawImage(REF.canvas, RX, RY, RW * RS, RH * RS);
+  mc.drawImage(s.canvas, SX, SY, SW * SS, SH * SS);
+  mc.fillStyle = '#9a9aa6'; mc.font = '13px sans-serif'; mc.fillText('기준 사진', RX, RY - 8);
+  const refK = REF_K[live ? cur.set.orient : o], sk = s.kps[live ? cur.set.orient : o];
+  const dot = (x, y, col, r = 2.5) => { mc.fillStyle = col; mc.beginPath(); mc.arc(x, y, r, 0, Math.PI * 2); mc.fill(); };
+  for (const q of refK) dot(RX + q.x * RS, RY + q.y * RS, '#ffd23f');
+  for (const q of sk) dot(SX + q.x * SS, SY + q.y * SS, 'rgba(255,210,63,.75)', 2);
+  let res = null;
+  if (live) {
+    res = cur.res[k];
+    const tgt = w.shots[k].items.find(it => it.kind === 'target');
+    for (const m of res.matches) {
+      const a = refK[m.i], b = sk[m.j], on = tgt && Math.hypot(b.x - SLOTS[tgt.slot], b.y - BOX_Y) < 48;
+      mc.strokeStyle = on ? 'rgba(62,207,142,.8)' : 'rgba(255,93,93,.8)'; mc.lineWidth = 1.5;
+      mc.beginPath(); mc.moveTo(RX + a.x * RS, RY + a.y * RS); mc.lineTo(SX + b.x * SS, SY + b.y * SS); mc.stroke();
+    }
+    mc.fillStyle = 'rgba(0,0,0,.75)'; mc.fillRect(SX + 8, SY + 8, 300, 34);
+    mc.font = 'bold 20px sans-serif'; mc.fillStyle = res.detected ? '#3ecf8e' : '#9a9aa6';
+    mc.fillText(res.detected ? `TARGET DETECTED (짝 ${res.matches.length})` : `못 찾음 (짝 ${res.matches.length}/${cur.set.min})`, SX + 16, SY + 32);
+    const ok = !(res.miss || res.fa || res.wrong);
+    mc.font = 'bold 26px sans-serif'; mc.fillStyle = ok ? '#3ecf8e' : '#ff5d5d'; mc.fillText(ok ? '✓' : '✗', SX + SW * SS - 34, SY + 34);
+  }
+  drawBits(refK, sk, live ? cur.set.thr : setting.thr);
+  drawTL();
+}
+function drawBits(refK, sk, thr) {
+  if (pickRef == null || pickRef >= refK.length) {                  // 기본: 기준 사진에서 가장 강한 특징점
+    pickRef = 0;
+  }
+  const r = refK[pickRef]; let bj = -1, bd = 999;
+  sk.forEach((q, j) => { const d = hamming(r.desc, q.desc); if (d < bd) { bd = d; bj = j; } });
+  const q = sk[bj];
+  mc.strokeStyle = '#ffd23f'; mc.lineWidth = 2;
+  mc.strokeRect(RX + r.x * RS - 6, RY + r.y * RS - 6, 12, 12); if (q) mc.strokeRect(SX + q.x * SS - 7, SY + q.y * SS - 7, 14, 14);
+  bc.clearRect(0, 0, 800, 58);
+  const cw = 6;
+  for (let b = 0; b < NBITS; b++) {
+    const a = bit(r.desc, b), c = q ? bit(q.desc, b) : 0, X = 8 + b * cw;
+    bc.fillStyle = a ? '#eee' : '#333'; bc.fillRect(X, 4, cw - 1, 18);
+    bc.fillStyle = c ? '#eee' : '#333'; bc.fillRect(X, 26, cw - 1, 18);
+    if (a !== c) { bc.fillStyle = '#ff5d5d'; bc.fillRect(X, 47, cw - 1, 6); }
+  }
+  const verdict = thr == null ? '닮음 기준을 고르면 짝인지 판정이 나와요' : bd <= thr ? `≤ 닮음 기준 ${thr} → <b style="color:var(--ok)">짝</b>` : `> 닮음 기준 ${thr} → <b style="color:var(--bad)">짝 아님</b>`;
+  document.getElementById('bitsTxt').innerHTML = `노란 네모 두 점의 지문 비교 · 다른 칸 <b>${bd}</b>개 / 128 ${verdict}`;
+}
+document.getElementById('match').onclick = e => {
+  const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) * 800 / r.width, y = (e.clientY - r.top) * 380 / r.height;
+  const refK = REF_K[cur && shown < cur.upto ? cur.set.orient : setting.orient ?? 1];
+  let bi = -1, bd = 1e9; refK.forEach((q, i) => { const d = Math.hypot(RX + q.x * RS - x, RY + q.y * RS - y); if (d < bd) { bd = d; bi = i; } });
+  if (bd < 20) { pickRef = bi; if (!playing) showShot(shown); }
+};
+function drawTL() {
+  const w = WAVES[waveIdx], n = w.shots.length, W = tlEl.width, seg = (W - 80) / n;
+  tl.clearRect(0, 0, W, tlEl.height); tl.font = '13px sans-serif'; tl.textBaseline = 'middle';
+  for (const [run, y, name] of [[cur, 8, '이번'], [prev, 40, '직전']]) {
+    tl.fillStyle = '#9a9aa6'; tl.textAlign = 'left'; tl.fillText(name, 6, y + 11);
+    for (let k = 0; k < n; k++) {
+      const X = 70 + k * seg, shot = w.shots[k], has = shot.items.some(i => i.kind === 'target');
+      let col = '#2a2b31';
+      if (run && k < run.upto) { const r = run.res[k]; col = r.miss ? '#8a8a96' : (r.fa || r.wrong) ? '#ff5d5d' : '#2f6b52'; }
+      tl.fillStyle = col; tl.fillRect(X, y, seg - 6, 22);
+      if (k === shown && run === cur) { tl.strokeStyle = '#fff'; tl.lineWidth = 2; tl.strokeRect(X - 1, y - 1, seg - 4, 24); }
+      tl.fillStyle = '#e9e9ee'; tl.textAlign = 'left';
+      tl.fillText(`${has ? '📦' : '🟧'} ${shot.cond || '닮은 상자'}${run && k < run.upto ? (run.res[k].miss || run.res[k].fa || run.res[k].wrong ? ' ✗' : ' ✓') : ''}`, X + 6, y + 11);
+    }
+  }
+}
+tlEl.onclick = e => {
+  if (playing) return;
+  const r = tlEl.getBoundingClientRect(), x = (e.clientX - r.left) * tlEl.width / r.width, w = WAVES[waveIdx];
+  const k = Math.floor((x - 70) / ((tlEl.width - 80) / w.shots.length));
+  if (k >= 0 && k < w.shots.length) showShot(k);
+};
+document.getElementById('speed').onclick = e => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; e.target.textContent = `속도 ×${speed}`; };
+document.getElementById('go').onclick = () => {
+  if (playing) return;
+  const w = WAVES[waveIdx];
+  if (cur) prev = cur;
+  cur = { res: runWave(w, setting), set: { ...setting }, upto: 0 };
+  playing = true; updateGo(); document.getElementById('result').classList.add('hidden');
+  let k = 0;
+  (function step() {
+    cur.upto = k + 1; showShot(k); k++;
+    if (k >= w.shots.length) { playing = false; updateGo(); finish(w); return; }
+    setTimeout(step, 1600 / speed);
+  })();
+};
+function finish(w) {
+  const res = cur.res, set = cur.set, j = judge(w, res);
+  if (w.final) finalTries++;
+  results[w.id] = w.final ? Math.max(results[w.id] || 0, j.passCount) : (results[w.id] || j.all);
+  w.shots.forEach((s, k) => { if (s.cond) table[s.cond] = { kp: res[k].onTarget, m: res[k].good, n: REF_K[set.orient].length, set: `${label(DEVICES[0], set.thr)}·방향 ${label(DEVICES[1], set.orient)}` }; });
+  const gq = w.guess, gOk = guessPick === gq.ans, box = document.getElementById('result');
+  box.classList.remove('hidden');
+  box.innerHTML = `<b>${w.final ? '★'.repeat(j.passCount) + '☆'.repeat(j.used.length - j.passCount) : j.all ? '<span class="pass">통과</span>' : '<span class="fail">실패</span>'}</b>
+    ${j.used.map(x => `<div class="c"><span>${x.label}</span><span class="${x.pass ? 'pass' : 'fail'}">${x.val}장 <span class="legend">(기준 0장)</span></span></div>`).join('')}
+    <div class="why">${why(w, set, res, j).join('<br>')}</div>
+    ${gq.hideAns && finalTries < 3 ? '' : `<div class="why legend">짐작 확인: ${gOk ? '맞았어요.' : `정답은 "${gq.opts[gq.ans]}"예요.`} ${w.final ? '' : '다른 값으로 바꿔 돌려 보면 직접 확인할 수 있어요.'}</div>`}
+    ${w.final && finalTries < 3 ? '<div class="why" style="color:var(--warn)">설정을 바꿔 다시 도전해 보세요.</div>' : ''}
+    ${w.final && finalTries >= 3 ? `<div class="why" style="color:var(--warn)"><b>사실 별 2개는 어떤 설정으로도 안 돼요.</b> 지문은 사람이 정한 규칙("이 점이 저 점보다 어두운가")이라, 규칙이 예상하지 못한 변화(옆으로 돌아간 모양, 어두운 조명, 가림)를 만나면 같은 상자인데도 다른 지문이 나와요. 기준을 느슨하게 풀면 이번엔 닮은 상자에 속고요.</div>
+      <div class="why"><b>세 교대를 돌아보며 미션의 마지막 질문에 답해 보세요.</b><ul class="qs">
+      <li>"환경 변화를 학습한다면 배경 모델링이 강건해질까?" → 1교대 ⑤에서 조명이 켜졌을 때</li>
+      <li>"객체의 외형을 학습한다면 겹침 문제가 해결될까?" → 2교대 ⑤에서 두 사람이 겹친 채 멈췄을 때</li>
+      <li>"다양한 변형을 학습한다면 특징점 매칭이 개선될까?" → 3교대 ④에서 옆으로 돌아간 상자</li></ul>
+      <span class="legend">세 장비 모두 사람이 정한 규칙으로 움직였어요. 규칙 대신 수많은 예시에서 특징을 배우는 방법이 딥러닝이에요.</span></div>` : ''}`;
+  renderWaves(); renderTable();
+}
+function renderTable() {
+  const rows = ['정면', '30도 회전', '60도 회전', '30% 가림', '50% 가림', '옆으로 60도', '어두운 조명', '50% 가림+회전'];
+  document.getElementById('table').innerHTML = `<b>특징점 매칭 성능 측정</b> <span class="legend">(미션 측정표 형식 · 근무를 돌릴 때마다 마지막 결과로 채워져요)</span>
+    <table><tr><th>조건</th><th>상자 위 특징점</th><th>맞은 짝</th><th>매칭률</th><th>설정</th></tr>
+    ${rows.map(c => { const t = table[c]; return `<tr><td>${c}</td><td>${t ? t.kp : '?'}</td><td>${t ? t.m : '?'}</td><td>${t ? Math.round(t.m / t.n * 100) + '%' : '?'}</td><td class="legend">${t ? t.set : ''}</td></tr>`; }).join('')}
+    </table><div class="legend">매칭률 = 맞은 짝 ÷ 기준 사진의 특징점 수. 맞은 짝 = 진짜 상자 위에 이어진 짝만 셌어요.</div>`;
+}
+renderTable();
+select();
+</script>
+</body>
+</html>
