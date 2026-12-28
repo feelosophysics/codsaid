@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isText(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function isShared(value) {
+      return value == null || (
+        value.keys().hasOnly(['title', 'text', 'url']) &&
+        value.keys().hasAll(['title', 'text', 'url']) &&
+        isText(value.title, 10000) &&
+        isText(value.text, 10000) &&
+        isText(value.url, 10000)
+      );
+    }
+
+    function isItem(data) {
+      return data.keys().hasOnly(['url', 'urlKey', 'title', 'note', 'action', 'doneAt', 'shared', 'createdAt', 'updatedAt'])
+        && data.keys().hasAll(['url', 'urlKey', 'title', 'note', 'action', 'doneAt', 'shared', 'createdAt', 'updatedAt'])
+        && isText(data.url, 2000) && data.url.matches('(?i)https?://.+')
+        && isText(data.urlKey, 2000)
+        && isText(data.title, 300)
+        && isText(data.note, 1000)
+        && (data.action == null || data.action in ['try', 'think', 'share', 'reread', 'keep'])
+        && (data.doneAt == null || data.doneAt is timestamp)
+        && isShared(data.shared)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{uid}/items/{itemId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && isItem(request.resource.data);
+    }
+  }
+}
